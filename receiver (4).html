@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0d13">
+<title>Motion Receiver</title>
+<style>
+:root{--bg:#0a0d13;--panel:#111620;--panel2:#171d2a;--line:#232c3d;--fg:#e8edf6;--muted:#8392aa;--accent:#5ba6ff;--ok:#38d996;--warn:#f5b042;--bad:#ff4d5e;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;min-height:100%;
+  padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.wrap{max-width:760px;margin:0 auto;display:grid;gap:16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font:600 12px/1 var(--mono);letter-spacing:.16em}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 11px/1 var(--mono);padding:6px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
+.chip[data-s=ok]{color:var(--ok);border-color:#1f5a44}
+.chip[data-s=bad]{color:var(--bad);border-color:#6a2a33}
+.chip[data-s=warn]{color:var(--warn);border-color:#6a4d1d}
+.monitor{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.monitor[data-state=motion]{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad),0 0 32px rgba(255,77,94,.25);animation:ring 1s ease-in-out infinite}
+@keyframes ring{50%{box-shadow:0 0 0 1px var(--bad),0 0 8px rgba(255,77,94,.1)}}
+.state{padding:16px 18px;display:grid;gap:2px}
+.state h1{font-size:26px;line-height:1.15;letter-spacing:-.01em}
+.monitor[data-state=motion] h1{color:var(--bad)}
+.state p{color:var(--muted)}
+.snap{position:relative;background:#000;aspect-ratio:4/3;border-top:1px solid var(--line)}
+.snap img,.snap video{position:absolute;inset:0;width:100%;height:100%;display:block}
+.snap video{object-fit:contain;background:#000}
+.snap img{transition:opacity .25s,filter .25s}
+.snap .fs{position:absolute;right:8px;bottom:8px;flex:none;padding:8px 10px;font-size:12px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.snap .tag{position:absolute;left:10px;top:10px;font:600 11px/1 var(--mono);letter-spacing:.12em;padding:5px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:var(--ok)}
+.monitor[data-state=quiet] .snap img{opacity:.55;filter:grayscale(.6)}
+.snap .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
+.box{position:absolute;border:3px solid var(--ok);background:rgba(56,217,150,.14);border-radius:3px;pointer-events:none}
+.monitor[data-state=quiet] .box{display:none}
+.controls{display:grid;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 14px/1 inherit;font-family:inherit;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px 16px;cursor:pointer;flex:1 1 140px}
+button.primary{background:var(--accent);color:#06101f;border-color:transparent}
+button.danger{background:var(--bad);color:#1a0508;border-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vol{display:flex;gap:12px;align-items:center}
+.vol label{font-size:13px;color:var(--muted);min-width:56px}
+.vol input[type=range]{flex:1;accent-color:var(--accent)}
+.switch{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px;white-space:nowrap}
+.switch input{accent-color:var(--accent);width:18px;height:18px}
+h2{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.hist{list-style:none;padding:0;display:grid;gap:8px}
+.hist li{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-height:56px}
+.hist img{width:64px;height:48px;object-fit:cover;border-radius:6px;background:#000;flex:none}
+.hist .ph{width:64px;height:48px;border-radius:6px;background:var(--panel2);flex:none}
+.hist b{display:block;font-variant-numeric:tabular-nums}
+.hist span{color:var(--muted);font-size:13px}
+.empty-h{color:var(--muted);padding:10px 2px}
+footer{color:var(--muted);font-size:12px}
+code{font-family:var(--mono);background:var(--panel2);padding:1px 5px;border-radius:4px}
+.gate{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px;background:rgba(6,8,12,.92);backdrop-filter:blur(6px)}
+.gate .card{max-width:380px;display:grid;gap:14px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+.gate h2{font:700 22px/1.2 system-ui,sans-serif;letter-spacing:-.01em;text-transform:none;color:var(--fg);margin:0}
+.gate p{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.monitor[data-state=motion]{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">RECEIVER</div>
+    <div class="chips">
+      <span class="chip" id="connChip" data-s="warn">Connecting</span>
+      <span class="chip" id="camChip" data-s="warn">Camera: waiting</span>
+      <span class="chip" id="liveChip" data-s="warn">Video: waiting</span>
+    </div>
+  </header>
+
+  <section class="monitor" id="monitor" data-state="quiet" aria-live="polite">
+    <div class="state"><h1 id="stateTitle">All quiet</h1><p id="stateSub">Waiting for the camera…</p></div>
+    <div class="snap" id="snap">
+      <video id="liveVideo" autoplay muted playsinline hidden></video>
+      <img id="snapImg" alt="Snapshot from the last motion" hidden>
+      <span class="tag" id="liveTag" hidden>LIVE</span>
+      <button class="fs" id="fsBtn" type="button" hidden>Full screen</button>
+      <div class="box" id="snapBox" hidden></div>
+      <div class="empty" id="snapEmpty">Waiting for live video…</div>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="btns">
+      <button id="dismissBtn" class="danger" type="button" hidden>Silence alarm</button>
+      <button id="armBtn" type="button" disabled>Disarm camera</button>
+      <button id="testBtn" type="button">Test sound</button>
+    </div>
+    <div class="vol">
+      <label for="vol">Volume</label>
+      <input type="range" id="vol" min="0" max="100" value="80">
+      <label class="switch"><input type="checkbox" id="mute"> Mute</label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Recent alerts</h2>
+    <ul class="hist" id="hist"></ul>
+    <p class="empty-h" id="histEmpty">Nothing yet.</p>
+  </section>
+
+  <footer>Room <code id="roomOut"></code> <span id="roomWarn" hidden> · default name, anyone who guesses it can listen. Add <code>?room=your-own-code</code> to both pages.</span></footer>
+</div>
+
+<div class="gate" id="gate">
+  <div class="card">
+    <h2>Start monitoring</h2>
+    <p>Tap once so this page can play the alarm and keep the screen awake.</p>
+    <button class="primary" id="startBtn" type="button">Start</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ---------- settings ---------- */
+const SUPABASE_URL = 'https://tuwjlycfugxtkbykvzwf.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Bkj7RSGs3XGnI3kR3ajq6w_PAc_3tO9';
+const DEFAULT_ROOM = 'home';
+const QUIET_MS = 6500;     // no alert for this long = motion over
+const OFFLINE_MS = 12000;  // no heartbeat for this long = camera offline
+const MAX_HISTORY = 30;
+const TONES = [880, 1046, 1175];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('motion.' + k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('motion.' + k, v); } catch {} }
+};
+const cleanRoom = s => String(s || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmtTime = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+let room = cleanRoom(new URLSearchParams(location.search).get('room')) || cleanRoom(store.get('room', ''));
+if (room.length < 3) room = DEFAULT_ROOM;
+store.set('room', room);
+$('roomOut').textContent = room;
+$('roomWarn').hidden = room !== DEFAULT_ROOM;
+
+const monitor = $('monitor'), liveVideo = $('liveVideo'), snapImg = $('snapImg'), snapBox = $('snapBox'), snapEmpty = $('snapEmpty');
+const dismissBtn = $('dismissBtn'), armBtn = $('armBtn');
+
+/* ---------- audio ---------- */
+let ac = null, master = null, audioReady = false;
+let alarmOn = false, sirenTimer = 0, nextT = 0, toneIdx = 0, muted = store.get('mute', '0') === '1';
+let volume = +store.get('vol', '80');
+$('vol').value = volume; $('mute').checked = muted;
+const gainFor = () => (muted ? 0 : Math.pow(volume / 100, 2) * 0.7);
+
+function ensureAudio() {
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = gainFor(); master.connect(ac.destination);
+    }
+    if (ac.state !== 'running') ac.resume();
+    audioReady = true;
+  } catch { audioReady = false; }
+}
+function applyGain() { if (master) master.gain.setTargetAtTime(gainFor(), ac.currentTime, 0.02); }
+function blip(freq, t, dur) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'square'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.01); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+function schedule() {
+  const t0 = ac.currentTime; if (nextT < t0) nextT = t0 + 0.02;
+  while (nextT < t0 + 0.5) { blip(TONES[toneIdx++ % 3], nextT, 0.18); nextT += 0.22; }
+}
+function startSiren() {
+  if (!audioReady || alarmOn) return;
+  alarmOn = true; nextT = 0; schedule(); sirenTimer = setInterval(schedule, 150);
+}
+function stopSiren() { alarmOn = false; clearInterval(sirenTimer); }
+function warnTone() {
+  if (!audioReady || muted) return;
+  const t = ac.currentTime + 0.02; blip(660, t, 0.25); blip(440, t + 0.32, 0.4);
+}
+$('vol').addEventListener('input', e => { volume = +e.target.value; store.set('vol', volume); applyGain(); });
+$('mute').addEventListener('change', e => { muted = e.target.checked; store.set('mute', muted ? '1' : '0'); applyGain(); });
+$('testBtn').addEventListener('click', () => {
+  ensureAudio(); if (alarmOn || !audioReady) return;
+  startSiren(); setTimeout(() => { if (!ringing) stopSiren(); }, 1300);
+});
+
+/* ---------- wake lock ---------- */
+let wl = null;
+async function lockScreen() {
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+      wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; });
+    }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !wl && started) lockScreen(); });
+
+let started = false;
+$('startBtn').addEventListener('click', () => {
+  started = true; ensureAudio(); lockScreen();
+  try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {}
+  $('gate').hidden = true;
+});
+
+/* ---------- view ---------- */
+let live = 'idle', liveSince = 0, ringing = false, curEp = 0, dismissedEp = -1, lastAt = 0, lastSnapSrc = '', quietT = 0;
+const baseTitle = document.title;
+
+function setState(kind, n, at, pct) {
+  monitor.dataset.state = kind;
+  if (kind === 'motion') {
+    $('stateTitle').textContent = 'Motion detected';
+    $('stateSub').textContent = 'Alert #' + n + ' · ' + fmtTime(at) + ' · ' + pct.toFixed(1) + '% of the frame changed';
+  } else {
+    $('stateTitle').textContent = 'All quiet';
+    $('stateSub').textContent = lastHb ? (lastAt ? 'Last motion at ' + fmtTime(lastAt) : 'No motion yet') : 'Waiting for the camera…';
+  }
+}
+function setSnap(src) {
+  lastSnapSrc = src; snapImg.src = src;
+  if (live !== 'live') { snapImg.hidden = false; snapEmpty.hidden = true; }
+}
+function setAspect(w, h) { if (w && h) $('snap').style.aspectRatio = w + ' / ' + h; }
+snapImg.addEventListener('load', () => { if (live !== 'live') setAspect(snapImg.naturalWidth, snapImg.naturalHeight); });
+['loadedmetadata', 'resize'].forEach(ev => liveVideo.addEventListener(ev, () => { if (live === 'live') setAspect(liveVideo.videoWidth, liveVideo.videoHeight); }));
+$('fsBtn').addEventListener('click', () => {
+  const el = $('snap');
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen();
+    else if (liveVideo.webkitEnterFullscreen) liveVideo.webkitEnterFullscreen();
+  } catch {}
+});
+function setBox(b) {
+  if (!Array.isArray(b) || b.length !== 4) { snapBox.hidden = true; return; }
+  const [x, y, w, h] = b.map(Number);
+  if ([x, y, w, h].some(v => !isFinite(v))) { snapBox.hidden = true; return; }
+  snapBox.style.left = clamp(x, 0, 1) * 100 + '%'; snapBox.style.top = clamp(y, 0, 1) * 100 + '%';
+  snapBox.style.width = clamp(w, 0, 1) * 100 + '%'; snapBox.style.height = clamp(h, 0, 1) * 100 + '%';
+  snapBox.hidden = false;
+}
+function setRinging(on) {
+  ringing = on; dismissBtn.hidden = !on;
+  document.title = on ? 'MOTION - ' + baseTitle : baseTitle;
+  if (on) startSiren(); else stopSiren();
+}
+
+/* ---------- history ---------- */
+const history = [];
+function renderHistory() {
+  const ul = $('hist'); ul.textContent = '';
+  history.slice(0, MAX_HISTORY).forEach(h => {
+    const li = document.createElement('li');
+    if (h.thumb) { const im = document.createElement('img'); im.src = h.thumb; im.alt = ''; li.appendChild(im); }
+    else { const ph = document.createElement('div'); ph.className = 'ph'; li.appendChild(ph); }
+    const d = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = fmtTime(h.at) + (h.day ? ' · ' + h.day : '');
+    const s = document.createElement('span');
+    s.textContent = (h.n ? 'Alert #' + h.n : 'Alert') + (h.pct ? ' · ' + h.pct.toFixed(1) + '% of frame' : '');
+    d.appendChild(b); d.appendChild(s); li.appendChild(d); ul.appendChild(li);
+  });
+  $('histEmpty').hidden = history.length > 0;
+}
+function addHistory(item) { history.unshift(item); if (history.length > MAX_HISTORY) history.pop(); renderHistory(); }
+
+/* ---------- message handlers ---------- */
+let lastHb = 0, camArmed = true, camOffline = false, zeroSince = 0;
+
+function endEpisode() {
+  clearTimeout(quietT); setRinging(false); setState('quiet');
+}
+function onMotion(p) {
+  if (!p || typeof p !== 'object') return;
+  const ep = Number(p.ep) || 0, n = Number(p.count) | 0, at = Number(p.at) || Date.now();
+  const pct = clamp(Number(p.pct) || 0, 0, 100);
+  lastHb = performance.now(); lastAt = at;
+  const isNew = ep !== curEp; curEp = ep;
+  if (typeof p.snap === 'string' && p.snap.startsWith('data:image/jpeg;base64,') && p.snap.length < 400000) setSnap(p.snap);
+  setBox(p.box);
+  setState('motion', n, at, pct);
+  if (isNew) {
+    addHistory({ at, n, pct, thumb: lastSnapSrc });
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
+    try {
+      if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted')
+        new Notification('Motion detected', { body: 'Alert #' + n + ' at ' + fmtTime(at), tag: 'motion' });
+    } catch {}
+  }
+  if (ep !== dismissedEp) setRinging(true);
+  clearTimeout(quietT); quietT = setTimeout(endEpisode, QUIET_MS);
+}
+function onClear(p) { if (p && Number(p.ep) === curEp) endEpisode(); }
+function onHb(p) {
+  if (!p || typeof p !== 'object') return;
+  const wasOffline = camOffline;
+  lastHb = performance.now(); camArmed = !!p.armed; camOffline = false;
+  renderCam();
+  if (live !== 'live' && (wasOffline || p.viewers === 0) && performance.now() - liveSince > 2500) requestLive();
+  if (live === 'live' && p.viewers === 0) { if (!zeroSince) zeroSince = lastHb; else if (lastHb - zeroSince > 6000) { zeroSince = 0; requestLive(); } }
+  else zeroSince = 0;
+  if (monitor.dataset.state === 'quiet') setState('quiet');
+}
+function renderCam() {
+  const c = $('camChip');
+  if (!lastHb) { c.textContent = 'Camera: waiting'; c.dataset.s = 'warn'; armBtn.disabled = true; return; }
+  if (camOffline) { c.textContent = 'Camera offline'; c.dataset.s = 'bad'; armBtn.disabled = true; return; }
+  c.textContent = 'Camera online · ' + (camArmed ? 'armed' : 'disarmed');
+  c.dataset.s = camArmed ? 'ok' : 'warn';
+  armBtn.disabled = false; armBtn.textContent = camArmed ? 'Disarm camera' : 'Arm camera';
+}
+setInterval(() => {
+  if (lastHb && !camOffline && performance.now() - lastHb > OFFLINE_MS) {
+    camOffline = true; renderCam(); warnTone();
+    $('stateSub').textContent = 'The camera stopped reporting.';
+  }
+}, 1000);
+
+dismissBtn.addEventListener('click', () => { dismissedEp = curEp; setRinging(false); });
+
+/* ---------- realtime ---------- */
+let client = null, channel = null, historyLoaded = false, subscribed = false;
+const CONN = {
+  SUBSCRIBED: ['Online', 'ok'], CHANNEL_ERROR: ['Error, retrying', 'bad'],
+  TIMED_OUT: ['Timed out, retrying', 'warn'], CLOSED: ['Disconnected', 'bad']
+};
+function setConn(s) {
+  const [t, k] = CONN[s] || ['Connecting', 'warn'];
+  const c = $('connChip'); c.textContent = t; c.dataset.s = k;
+  subscribed = s === 'SUBSCRIBED';
+  if (subscribed && !historyLoaded) { historyLoaded = true; loadHistory(); }
+  if (subscribed && live !== 'live') requestLive();
+}
+async function loadHistory() {
+  if (!client) return;
+  try {
+    const { data, error } = await client.rpc('get_motion_events', { p_room: room, p_limit: 20 });
+    if (error || !Array.isArray(data)) return;
+    const liveAt = history.map(h => h.at);
+    data.forEach(r => {
+      const at = Date.parse(r.created_at);
+      if (!isFinite(at) || liveAt.some(a => Math.abs(a - at) < 8000)) return;
+      history.push({ at, n: Number(r.alert_no) || 0, pct: Number(r.changed_pct) || 0, day: new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) });
+    });
+    history.sort((a, b) => b.at - a.at); renderHistory();
+  } catch {}
+}
+if (window.supabase && window.supabase.createClient) {
+  client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    realtime: { params: { eventsPerSecond: 40 } }
+  });
+  channel = client.channel('motion:' + room, { config: { broadcast: { self: false, ack: false } } });
+  channel
+    .on('broadcast', { event: 'motion' }, ({ payload }) => onMotion(payload))
+    .on('broadcast', { event: 'clear' }, ({ payload }) => onClear(payload))
+    .on('broadcast', { event: 'hb' }, ({ payload }) => onHb(payload))
+    .on('broadcast', { event: 'offer' }, ({ payload }) => onOffer(payload))
+    .on('broadcast', { event: 'ice' }, ({ payload }) => onIce(payload))
+    .subscribe(setConn);
+} else {
+  $('connChip').textContent = 'Library not loaded'; $('connChip').dataset.s = 'bad';
+}
+armBtn.addEventListener('click', () => {
+  if (!channel) return;
+  const next = !camArmed;
+  try { channel.send({ type: 'broadcast', event: 'cmd', payload: { armed: next, at: Date.now() } }); } catch {}
+  camArmed = next; renderCam();
+});
+
+/* ---------- live video (peer to peer) ---------- */
+// Video goes straight from the camera. Supabase only carries the handshake.
+// If the two devices are on networks that block direct connections, add a TURN server here.
+const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+let pc = null, vid = '', pendingIce = [], remoteSet = false, lastT = -1, lastTAt = 0;
+const LIVE_CHIP = { idle: ['Video: waiting', 'warn'], connecting: ['Video: connecting', 'warn'], live: ['Live', 'ok'], lost: ['Video lost, retrying', 'bad'] };
+
+function setLive(s) {
+  live = s; liveSince = performance.now();
+  const [t, k] = LIVE_CHIP[s]; const c = $('liveChip'); c.textContent = t; c.dataset.s = k;
+  const on = s === 'live';
+  liveVideo.hidden = !on; $('liveTag').hidden = !on; $('fsBtn').hidden = !on;
+  if (on) { snapImg.hidden = true; snapEmpty.hidden = true; setAspect(liveVideo.videoWidth, liveVideo.videoHeight); lastT = -1; lastTAt = performance.now(); }
+  else if (lastSnapSrc) { snapImg.hidden = false; snapEmpty.hidden = true; setAspect(snapImg.naturalWidth, snapImg.naturalHeight); }
+  else { snapEmpty.hidden = false; snapEmpty.textContent = s === 'lost' ? 'Video lost. Reconnecting…' : 'Waiting for live video…'; }
+}
+function closePc() {
+  if (!pc) return;
+  pc.ontrack = pc.onicecandidate = pc.onconnectionstatechange = null;
+  try { pc.close(); } catch {}
+  pc = null;
+}
+function sendMsg(event, payload) { if (channel) { try { channel.send({ type: 'broadcast', event, payload }); } catch {} } }
+function requestLive() {
+  if (!channel) return;
+  closePc(); pendingIce = []; remoteSet = false;
+  const my = vid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  pc.ontrack = e => {
+    liveVideo.srcObject = e.streams[0] || new MediaStream([e.track]);
+    liveVideo.play().catch(() => {});
+    try { e.receiver.jitterBufferTarget = 50; } catch {}
+  };
+  pc.onicecandidate = e => { if (e.candidate && my === vid) sendMsg('ice', { from: my, cand: e.candidate.toJSON() }); };
+  pc.onconnectionstatechange = () => {
+    if (my !== vid || !pc) return;
+    const s = pc.connectionState;
+    if (s === 'connected') setLive('live');
+    else if (s === 'failed' || s === 'closed') setLive('lost');
+  };
+  setLive('connecting');
+  sendMsg('view', { vid: my });
+}
+async function onOffer(p) {
+  if (!pc || !p || p.to !== vid || !p.sdp || p.sdp.type !== 'offer' || typeof p.sdp.sdp !== 'string') return;
+  const my = vid, cur = pc;
+  try {
+    await cur.setRemoteDescription({ type: 'offer', sdp: p.sdp.sdp });
+    remoteSet = true;
+    pendingIce.splice(0).forEach(c => cur.addIceCandidate(c).catch(() => {}));
+    const ans = await cur.createAnswer();
+    await cur.setLocalDescription(ans);
+    if (my === vid) sendMsg('answer', { from: my, sdp: { type: ans.type, sdp: ans.sdp } });
+  } catch { if (my === vid) setLive('lost'); }
+}
+function onIce(p) {
+  if (!pc || !p || p.to !== vid || !p.cand || typeof p.cand !== 'object') return;
+  if (remoteSet) pc.addIceCandidate(p.cand).catch(() => {}); else pendingIce.push(p.cand);
+}
+window.addEventListener('pagehide', () => { if (vid) sendMsg('bye', { from: vid }); });
+// Watchdog: reconnect if the video freezes, the handshake stalls or the connection drops.
+setInterval(() => {
+  if (!subscribed) return;
+  const now = performance.now();
+  if (live === 'live') {
+    const t = liveVideo.currentTime;
+    if (t !== lastT) { lastT = t; lastTAt = now; } else if (now - lastTAt > 6000) setLive('lost');
+  } else if (live === 'idle') { if (lastHb) requestLive(); }
+  else if (live === 'connecting') { if (now - liveSince > 15000) requestLive(); }
+  else if (live === 'lost') { if (now - liveSince > 3000) requestLive(); }
+}, 2000);
+
+renderHistory(); renderCam(); setState('quiet');
+})();
+</script>
+</body>
+</html>
